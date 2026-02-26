@@ -24,7 +24,13 @@ class Settings(BaseSettings):
         "gemini-3.0-pro",
         "gemini-3.0-flash",
         "gemini-2.5-pro",
-        "gemini-2.5-flash"
+        "gemini-2.5-flash",
+        "nano-banana"
+    ]
+
+    # Image Generation Models
+    IMAGE_GENERATION_MODELS: List[str] = [
+        "nano-banana"
     ]
 
     # CORS Configuration

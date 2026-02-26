@@ -10,11 +10,13 @@ from datetime import datetime
 from app.database import get_db
 from app.models import Conversation, Message, File
 from app.schemas import MessageCreate, MessageResponse, MessageListResponse
-from app.services import LLMService, MultimodalService
+from app.services import LLMService, MultimodalService, ImageGenerationService
+from app.config import settings
 
 router = APIRouter()
 llm_service = LLMService()
 multimodal_service = MultimodalService()
+image_generation_service = ImageGenerationService()
 
 
 @router.get("/{conversation_id}/messages", response_model=MessageListResponse)
@@ -149,41 +151,90 @@ async def send_message_stream(
                 })
             }
 
-            # Format messages for LLM
-            messages = llm_service.format_messages(
-                formatted_history,
-                user_content,
-                system_prompt=conversation.system_prompt
-            )
+            # Check if this is an image generation model
+            is_image_generation = conversation.model_name in settings.IMAGE_GENERATION_MODELS
 
-            # Stream LLM response
             assistant_content = ""
             thinking_content = ""
-            stream = llm_service.chat_completion(
-                model=conversation.model_name,
-                messages=messages,
-                stream=True,
-                temperature=conversation.temperature,
-                top_p=conversation.top_p,
-                top_k=conversation.top_k
-            )
-            async for chunk in stream:
-                chunk_type = chunk.get("type", "content")
-                chunk_text = chunk.get("content", "")
 
-                if chunk_type == "thinking":
-                    thinking_content += chunk_text
-                    if conversation.enable_thinking:
-                        yield {
-                            "event": "thinking",
-                            "data": json.dumps({"content": chunk_text})
-                        }
-                else:
-                    assistant_content += chunk_text
+            if is_image_generation:
+                # Generate image
+                try:
                     yield {
                         "event": "message",
-                        "data": json.dumps({"content": chunk_text})
+                        "data": json.dumps({"content": "🎨 Generating image..."})
                     }
+
+                    result = await image_generation_service.generate_image(
+                        model=conversation.model_name,
+                        prompt=content,
+                        size="1024x1024",
+                        quality="standard",
+                        n=1
+                    )
+
+                    if result["success"] and result["images"]:
+                        # Build markdown response with images
+                        assistant_content = f"Generated image for: \"{content}\"\n\n"
+                        for idx, image in enumerate(result["images"]):
+                            if image["type"] == "url":
+                                assistant_content += f"![Generated Image {idx+1}]({image['data']})\n\n"
+                            elif image["type"] == "base64":
+                                assistant_content += f"![Generated Image {idx+1}](data:image/png;base64,{image['data']})\n\n"
+
+                        yield {
+                            "event": "message",
+                            "data": json.dumps({"content": assistant_content})
+                        }
+                    else:
+                        assistant_content = "Failed to generate image."
+                        yield {
+                            "event": "message",
+                            "data": json.dumps({"content": assistant_content})
+                        }
+
+                except Exception as e:
+                    assistant_content = f"Error generating image: {str(e)}"
+                    yield {
+                        "event": "error",
+                        "data": json.dumps({"error": str(e)})
+                    }
+
+            else:
+                # Regular LLM chat completion
+                # Format messages for LLM
+                messages = llm_service.format_messages(
+                    formatted_history,
+                    user_content,
+                    system_prompt=conversation.system_prompt
+                )
+
+                # Stream LLM response
+                stream = llm_service.chat_completion(
+                    model=conversation.model_name,
+                    messages=messages,
+                    stream=True,
+                    temperature=conversation.temperature,
+                    top_p=conversation.top_p,
+                    top_k=conversation.top_k
+                )
+                async for chunk in stream:
+                    chunk_type = chunk.get("type", "content")
+                    chunk_text = chunk.get("content", "")
+
+                    if chunk_type == "thinking":
+                        thinking_content += chunk_text
+                        if conversation.enable_thinking:
+                            yield {
+                                "event": "thinking",
+                                "data": json.dumps({"content": chunk_text})
+                            }
+                    else:
+                        assistant_content += chunk_text
+                        yield {
+                            "event": "message",
+                            "data": json.dumps({"content": chunk_text})
+                        }
 
             # Save assistant message
             assistant_message = Message(
