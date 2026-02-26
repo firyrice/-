@@ -9,6 +9,7 @@ const ChatWindow = ({ conversation, onConversationUpdate }) => {
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
   const [uploadedFiles, setUploadedFiles] = useState([]);
+  const [imageUrls, setImageUrls] = useState([]);
   const [thinkingContent, setThinkingContent] = useState('');
   const [streamingContent, setStreamingContent] = useState('');
   const [loading, setLoading] = useState(false);
@@ -48,21 +49,63 @@ const ChatWindow = ({ conversation, onConversationUpdate }) => {
     setUploadedFiles(uploadedFiles.filter((_, i) => i !== index));
   };
 
-  const handleSend = async () => {
-    if (!conversation || (!input.trim() && uploadedFiles.length === 0)) return;
+  const detectImageUrls = (text) => {
+    // Detect base64 image URLs and regular image URLs
+    const base64Regex = /data:image\/[a-zA-Z]+;base64,[A-Za-z0-9+/=]+/g;
+    const urlRegex = /https?:\/\/[^\s]+\.(?:jpg|jpeg|png|gif|webp|bmp|svg)/gi;
 
-    const messageContent = input.trim();
+    const base64Urls = text.match(base64Regex) || [];
+    const regularUrls = text.match(urlRegex) || [];
+
+    return [...base64Urls, ...regularUrls];
+  };
+
+  const handleInputChange = (e) => {
+    const text = e.target.value;
+    setInput(text);
+
+    // Auto-detect image URLs
+    const urls = detectImageUrls(text);
+    if (urls.length > 0) {
+      setImageUrls(urls);
+    } else if (imageUrls.length > 0) {
+      setImageUrls([]);
+    }
+  };
+
+  const removeImageUrl = (index) => {
+    const newUrls = imageUrls.filter((_, i) => i !== index);
+    setImageUrls(newUrls);
+
+    // Remove URL from input text
+    const urlToRemove = imageUrls[index];
+    const newInput = input.replace(urlToRemove, '').trim();
+    setInput(newInput);
+  };
+
+  const handleSend = async () => {
+    if (!conversation || (!input.trim() && uploadedFiles.length === 0 && imageUrls.length === 0)) return;
+
+    // Remove URLs from content if we're sending them separately
+    let messageContent = input.trim();
+    imageUrls.forEach(url => {
+      messageContent = messageContent.replace(url, '');
+    });
+    messageContent = messageContent.trim() || (imageUrls.length > 0 || uploadedFiles.length > 0 ? '(Image)' : '');
+
     const fileIds = uploadedFiles.map(f => f.id);
 
     setInput('');
     setUploadedFiles([]);
+    setImageUrls([]);
     setLoading(true);
     setThinkingContent('');
     setStreamingContent('');
 
     const messageData = {
-      content: messageContent || '(Image/Video)',
+      content: messageContent,
       file_ids: fileIds.length > 0 ? fileIds : undefined,
+      image_urls: imageUrls.length > 0 ? imageUrls : undefined,
     };
 
     sendMessage(conversation.id, messageData, {
@@ -70,9 +113,10 @@ const ChatWindow = ({ conversation, onConversationUpdate }) => {
         setMessages(prev => [...prev, {
           id: data.id,
           role: 'user',
-          content: messageContent || '(Image/Video)',
-          has_files: fileIds.length > 0,
+          content: messageContent,
+          has_files: fileIds.length > 0 || imageUrls.length > 0,
           files: uploadedFiles,
+          image_urls: imageUrls,
         }]);
       },
       onThinking: (chunk) => {
@@ -201,21 +245,48 @@ const ChatWindow = ({ conversation, onConversationUpdate }) => {
         </div>
       )}
 
+      {/* Detected Image URLs Display */}
+      {imageUrls.length > 0 && (
+        <div className="border-t border-gray-200 bg-white p-4">
+          <div className="text-sm font-medium text-gray-700 mb-2">
+            Detected image URLs ({imageUrls.length}):
+          </div>
+          <div className="flex flex-wrap gap-2">
+            {imageUrls.map((url, index) => (
+              <div
+                key={index}
+                className="flex items-center gap-2 bg-blue-100 text-blue-800 px-3 py-1 rounded max-w-md"
+              >
+                <span className="text-sm truncate">
+                  🖼️ {url.startsWith('data:') ? 'Base64 Image' : url.split('/').pop()}
+                </span>
+                <button
+                  onClick={() => removeImageUrl(index)}
+                  className="text-red-500 hover:text-red-700"
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {/* Input */}
       <div className="border-t border-gray-200 p-4 bg-white">
         <div className="flex gap-2">
           <textarea
             value={input}
-            onChange={(e) => setInput(e.target.value)}
+            onChange={handleInputChange}
             onKeyPress={handleKeyPress}
-            placeholder="Type your message..."
+            placeholder="Type your message or paste image URL (http://... or data:image/...)..."
             disabled={loading}
             className="flex-1 resize-none border border-gray-300 rounded-lg p-3 focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:bg-gray-100"
             rows="3"
           />
           <button
             onClick={handleSend}
-            disabled={loading || (!input.trim() && uploadedFiles.length === 0)}
+            disabled={loading || (!input.trim() && uploadedFiles.length === 0 && imageUrls.length === 0)}
             className="px-6 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold disabled:bg-gray-300 disabled:cursor-not-allowed transition"
           >
             {loading ? 'Sending...' : 'Send'}

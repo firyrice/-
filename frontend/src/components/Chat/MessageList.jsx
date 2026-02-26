@@ -31,6 +31,23 @@ const MessageList = ({ messages, thinkingContent, streamingContent }) => {
                       {message.files.length} file(s) attached
                     </div>
                   )}
+                  {message.image_urls && message.image_urls.length > 0 && (
+                    <div className="mt-3 space-y-2">
+                      {message.image_urls.map((url, urlIdx) => (
+                        <img
+                          key={urlIdx}
+                          src={url}
+                          alt={`Attached ${urlIdx + 1}`}
+                          className="max-w-full h-auto rounded-lg shadow-md"
+                          style={{ maxHeight: '300px' }}
+                          onError={(e) => {
+                            e.target.onerror = null;
+                            e.target.src = 'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" width="200" height="100"%3E%3Crect fill="%23666" width="200" height="100"/%3E%3Ctext fill="%23fff" x="50%25" y="50%25" text-anchor="middle" dominant-baseline="middle"%3EFailed to load%3C/text%3E%3C/svg%3E';
+                          }}
+                        />
+                      ))}
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

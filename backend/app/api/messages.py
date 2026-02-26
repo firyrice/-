@@ -55,6 +55,7 @@ async def send_message_stream(
     conversation_id: str,
     content: str = Query(..., description="Message content"),
     file_ids: Optional[List[str]] = Query(None, description="File IDs"),
+    image_urls: Optional[List[str]] = Query(None, description="Image URLs (base64 data URLs or regular URLs)"),
     db: AsyncSession = Depends(get_db)
 ):
     """Send a message and stream the response using SSE"""
@@ -106,11 +107,12 @@ async def send_message_stream(
                             "file_path": file.file_path
                         })
 
-            # Create multimodal content if there are files
-            if files_data:
+            # Create multimodal content if there are files or image URLs
+            if files_data or image_urls:
                 user_content = multimodal_service.create_multimodal_content(
                     text=content,
-                    files=files_data
+                    files=files_data if files_data else None,
+                    image_urls=image_urls
                 )
             else:
                 user_content = content

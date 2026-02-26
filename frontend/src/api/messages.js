@@ -15,6 +15,9 @@ export const messagesApi = {
     if (data.file_ids && data.file_ids.length > 0) {
       data.file_ids.forEach(id => params.append('file_ids', id));
     }
+    if (data.image_urls && data.image_urls.length > 0) {
+      data.image_urls.forEach(url => params.append('image_urls', url));
+    }
 
     return new EventSource(`${url}?${params.toString()}`);
   },

@@ -23,7 +23,8 @@ class MultimodalService:
     @staticmethod
     def create_multimodal_content(
         text: str,
-        files: List[Dict] = None
+        files: List[Dict] = None,
+        image_urls: List[str] = None
     ) -> List[Dict]:
         """
         Create multimodal content array for LLM API
@@ -31,6 +32,7 @@ class MultimodalService:
         Args:
             text: User's text input
             files: List of file dictionaries with 'file_path' and 'mime_type'
+            image_urls: List of image URLs (can be base64 data URLs or regular URLs)
 
         Returns:
             Content array in OpenAI Vision API format
@@ -70,5 +72,15 @@ class MultimodalService:
                             "url": f"data:{mime_type};base64,{base64_data}"
                         }
                     })
+
+        # Add image URL parts
+        if image_urls:
+            for url in image_urls:
+                content_parts.append({
+                    "type": "image_url",
+                    "image_url": {
+                        "url": url
+                    }
+                })
 
         return content_parts
