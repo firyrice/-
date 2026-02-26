@@ -1,0 +1,28 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(chmod:*)",
+      "Bash(ls:*)",
+      "Bash(bash:*)",
+      "Bash(pkill:*)",
+      "Bash(python3 -m venv:*)",
+      "Bash(source:*)",
+      "Bash(pip install:*)",
+      "Bash(uvicorn:*)",
+      "Bash(PYTHONPATH=/Users/xuxixi/Desktop/Gemini 3.0 Pro稳定环境/backend python -m uvicorn:*)",
+      "Bash(curl:*)",
+      "Bash(kill:*)",
+      "Bash(npm install:*)",
+      "Bash(git init:*)",
+      "Bash(git add:*)",
+      "Bash(python migrate_dual_stream.py:*)",
+      "Bash(npx eslint:*)",
+      "Bash(./start.sh:*)",
+      "Bash(python3:*)",
+      "Bash(test:*)",
+      "Bash(./stop.sh:*)",
+      "Bash(lsof:*)",
+      "Bash(journalctl:*)"
+    ]
+  }
+}
